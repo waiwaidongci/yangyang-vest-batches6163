@@ -19,6 +19,7 @@ class RunInfo(BaseModel):
     status: RunStatus
     settings: dict
     decision: str | None
+    drying_version: str | None
 
 
 class ReviewCreate(BaseModel):

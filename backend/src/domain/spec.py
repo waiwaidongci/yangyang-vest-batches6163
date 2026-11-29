@@ -16,6 +16,29 @@ MAX_LEDGER_MIN = 10_080
 MAX_DRY_MIN = 1_440
 MAX_VEST_COUNT = 200
 
+# Drying actuals ledger: only de-racked batches are recorded, and the actual
+# drying duration runs from hang start (time zero) to unload.
+ACTUAL_COLUMNS = (
+    "batch_id",
+    "rack_bank",
+    "wave_no",
+    "reading_ratio",
+    "estimated_dry_min",
+    "hang_start_min",
+    "unloaded_min",
+    "holdout",
+)
+MIN_ACTUAL_ROWS = 4
+MAX_UNLOAD_MIN = MAX_LEDGER_MIN + MAX_DRY_MIN
+MAX_READING_RATIO = 2.0
+
+# Acceptance compares old and new estimates inside the same reading-ratio sets.
+READING_RATIO_SETS = {
+    "low": (0.0, 0.60),
+    "mid": (0.60, 0.85),
+    "high": (0.85, None),
+}
+
 # Fixed operational units keep the same differences comparable across ledgers.
 FEATURE_SCALES = {
     "returned_min": 120.0,

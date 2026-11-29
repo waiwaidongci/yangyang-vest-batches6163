@@ -9,12 +9,14 @@ from src.models.review import Review
 from src.models.run import Run
 from src.services.audit import record, utc_stamp
 from src.services.catalog import get_dataset
+from src.services.drying import snapshot_for_order
 from src.services.queue import notify_worker
 
 
 def run_info(run, review):
     fields = ('id', 'label', 'dataset_id', 'created_at', 'status', 'settings')
-    return {**{key: getattr(run, key) for key in fields}, 'decision': review.decision if review else None}
+    return {**{key: getattr(run, key) for key in fields}, 'decision': review.decision if review else None,
+            'drying_version': (run.drying or {}).get('version')}
 
 
 def list_runs(session, actor):
@@ -33,12 +35,13 @@ def get_run(session, run_id, actor):
 
 
 def create_run(session, payload, actor):
-    get_dataset(session, payload.dataset_id)
+    dataset = get_dataset(session, payload.dataset_id)
     if payload.settings.keys() - PARAMETERS.keys():
         raise ValueError('存在本项目未定义的运行参数')
     json.dumps(payload.settings, allow_nan=False)
     run = Run(label=payload.label, dataset_id=payload.dataset_id, created_by=actor.id,
-              created_at=utc_stamp(), status=RunStatus.QUEUED, settings=payload.settings)
+              created_at=utc_stamp(), status=RunStatus.QUEUED, settings=payload.settings,
+              drying=snapshot_for_order(session, dataset.rows))
     session.add(run)
     session.flush()
     record(session, 'run.queued', run.id, actor.id)

@@ -5,8 +5,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import JSONResponse
 
 from src.controllers.dependencies import Admin, Db
+from src.domain.drying import OLD_VERSION
 from src.domain.project_info import PROJECT
-from src.domain.spec import COLUMNS, EXAMPLE_OPTIONS, PARAMETERS
+from src.domain.spec import ACTUAL_COLUMNS, COLUMNS, EXAMPLE_OPTIONS, PARAMETERS, READING_RATIO_SETS
 from src.models.audit import Audit
 from src.services.queue import redis_client
 
@@ -25,7 +26,19 @@ def health(session: Db):
 
 @router.get('/spec')
 def project_spec():
-    return {**PROJECT, 'columns': COLUMNS, 'parameters': PARAMETERS, 'example_options': EXAMPLE_OPTIONS}
+    return {**PROJECT, 'columns': COLUMNS, 'parameters': PARAMETERS, 'example_options': EXAMPLE_OPTIONS,
+            'actual_columns': ACTUAL_COLUMNS,
+            'reading_ratio_sets': {name: list(bounds) for name, bounds in READING_RATIO_SETS.items()},
+            'drying_model': {
+                'old_version': OLD_VERSION,
+                'note': (
+                    'Reserved holdout waves never join fitting; only de-racked batches are recorded, '
+                    'timed from hang start to unload. A candidate is signed off only when it lowers the '
+                    'hall-wide total absolute error in every reading-ratio set. An order keeps the old '
+                    'version when any of its rack banks lacks holdout coverage or the candidate '
+                    'underestimates more batches than the old version in any set.'
+                ),
+            }}
 
 
 @router.get('/audit')

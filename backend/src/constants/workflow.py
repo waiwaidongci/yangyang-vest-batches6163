@@ -17,3 +17,9 @@ class RunStatus(StrEnum):
 class Decision(StrEnum):
     APPROVED = 'approved'
     REJECTED = 'rejected'
+
+
+class ModelStatus(StrEnum):
+    PENDING = 'pending'
+    ACTIVE = 'active'
+    SUPERSEDED = 'superseded'

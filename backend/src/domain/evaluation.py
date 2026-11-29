@@ -1,10 +1,12 @@
 """Evaluate timing groups on operational features and plan their rack turnover."""
 
+from dataclasses import replace
 from statistics import median
 
 import numpy as np
 
 from .decisions import plan_rack_waves
+from .drying import OLD_VERSION
 from .fitting import fit, pairwise_squared, scaled_features
 from .records import VestBatch
 from .spec import EXAMPLE_OPTIONS, FEATURE_SCALES, MAX_ROWS, MIN_ROWS, PARAMETERS, RACK_BANKS, SCHEDULING_NOTE
@@ -17,7 +19,7 @@ _PERTURBATIONS = {
 }
 
 
-def analyze(rows: list[VestBatch], options: dict) -> dict:
+def analyze(rows: list[VestBatch], options: dict, drying: dict | None = None) -> dict:
     settings = _validated_options(options)
     if (not isinstance(rows, list) or not MIN_ROWS <= len(rows) <= MAX_ROWS
             or any(not isinstance(row, VestBatch) for row in rows)):
@@ -26,7 +28,8 @@ def analyze(rows: list[VestBatch], options: dict) -> dict:
     if clusters >= len(rows):
         raise ValueError("clusters must be smaller than the number of batches")
 
-    ordered = sorted(rows, key=lambda row: row.batch_id)
+    snapshot = _version_snapshot(drying)
+    ordered = sorted(_apply_model(rows, snapshot), key=lambda row: row.batch_id)
     features = scaled_features(ordered)
     if len(np.unique(features, axis=0)) < clusters:
         raise ValueError("clusters must not exceed the number of distinct timing profiles")
@@ -37,6 +40,8 @@ def analyze(rows: list[VestBatch], options: dict) -> dict:
     groups, profiles = _describe_groups(ordered, main.labels, silhouette)
     capacities = {bank: settings[f"{bank}_rack_slots"] for bank in RACK_BANKS}
     items = plan_rack_waves(ordered, groups, capacities, settings["turnaround_buffer_min"])
+    for item in items:
+        item["drying_model_version"] = snapshot["version"]
     statuses = {
         status: sum(item["decision"] == status for item in items)
         for status in ("scheduled_on_time", "projected_late", "unassigned_capacity")
@@ -55,6 +60,7 @@ def analyze(rows: list[VestBatch], options: dict) -> dict:
             "projected_late_batch_count": statuses["projected_late"],
             "unassigned_batch_count": statuses["unassigned_capacity"],
             "unassigned_vest_count": sum(item["vest_count"] for item in items if item["rack_wave"] is None),
+            "drying_model_version": snapshot["version"],
         },
         "items": items,
         "details": {
@@ -66,12 +72,38 @@ def analyze(rows: list[VestBatch], options: dict) -> dict:
             "stability_feature_multipliers": {name: list(values) for name, values in _PERTURBATIONS.items()},
             "timing_groups": profiles,
             "scheduling_note": SCHEDULING_NOTE,
+            "drying_model": snapshot,
             "rack_wave_priority": (
                 "Select the ready batch with the earliest latest-start time, then fill its wave "
                 "with ready batches from the same group."
             ),
         },
     }
+
+
+def _version_snapshot(drying: dict | None) -> dict:
+    if isinstance(drying, dict) and drying.get("decision") in ("old", "new") and drying.get("version"):
+        return drying
+    return {
+        "decision": "old",
+        "version": OLD_VERSION,
+        "model_id": None,
+        "coefficients": None,
+        "active_model_id": None,
+        "active_model_label": None,
+        "reasons": ["legacy_snapshot"],
+        "judged_at": None,
+    }
+
+
+def _apply_model(rows: list[VestBatch], snapshot: dict) -> list[VestBatch]:
+    if snapshot["decision"] != "new":
+        return rows
+    coefficients = snapshot["coefficients"]
+    return [
+        replace(row, estimated_dry_min=max(1, round(coefficients[row.rack_bank] * row.estimated_dry_min)))
+        for row in rows
+    ]
 
 
 def _validated_options(options: dict) -> dict[str, int | float]:

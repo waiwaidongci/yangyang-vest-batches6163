@@ -1,6 +1,6 @@
 """A morning return rush and an afternoon class at Beilan Maritime Training Hall."""
 
-from .spec import COLUMNS
+from .spec import ACTUAL_COLUMNS, COLUMNS
 
 
 def demo_rows() -> list[dict[str, str]]:
@@ -19,3 +19,30 @@ def demo_rows() -> list[dict[str, str]]:
         ("VEST-PM-04", 785, 950, 53, 108, 9, "airflow"),
     )
     return [dict(zip(COLUMNS, map(str, sample), strict=True)) for sample in samples]
+
+
+def demo_actual_rows() -> list[dict[str, str]]:
+    """De-racked wave actuals: waves 1-2 feed fitting, wave 3 is the reserved holdout."""
+    samples = (
+        ("DRY-A01", "standard", 1, 0.45, 50, 480, 540, 0),
+        ("DRY-A02", "standard", 1, 0.72, 55, 481, 547, 0),
+        ("DRY-A03", "airflow", 1, 0.50, 48, 482, 535, 0),
+        ("DRY-A04", "airflow", 1, 0.90, 52, 483, 540, 0),
+        ("DRY-A05", "standard", 1, 0.66, 60, 484, 556, 0),
+        ("DRY-A06", "airflow", 1, 0.40, 45, 485, 535, 0),
+        ("DRY-B01", "standard", 2, 0.55, 105, 780, 906, 0),
+        ("DRY-B02", "standard", 2, 0.88, 110, 781, 913, 0),
+        ("DRY-B03", "airflow", 2, 0.62, 100, 782, 892, 0),
+        ("DRY-B04", "airflow", 2, 0.35, 108, 783, 902, 0),
+        ("DRY-B05", "standard", 2, 0.78, 95, 784, 898, 0),
+        ("DRY-B06", "airflow", 2, 0.92, 98, 785, 893, 0),
+        ("DRY-C01", "standard", 3, 0.48, 58, 900, 970, 1),
+        ("DRY-C02", "standard", 3, 0.70, 52, 901, 963, 1),
+        ("DRY-C03", "standard", 3, 0.95, 60, 902, 974, 1),
+        ("DRY-C04", "airflow", 3, 0.42, 50, 903, 958, 1),
+        ("DRY-C05", "airflow", 3, 0.68, 56, 904, 966, 1),
+        ("DRY-C06", "airflow", 3, 0.88, 62, 905, 973, 1),
+        # Still on the rack: no unload stamp, so the batch is not recorded.
+        ("DRY-D01", "standard", 4, 0.60, 60, 960, "", 0),
+    )
+    return [dict(zip(ACTUAL_COLUMNS, map(str, sample), strict=True)) for sample in samples]

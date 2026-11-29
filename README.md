@@ -69,3 +69,15 @@ python3 -c 'import json,sys; print(json.dumps({"name":"验收回导台账","csv"
 7. 08:50，负责人在 `GET /api/audit` 核对导入、排队、执行、完成及复核状态。
 
 状态和角色集中在 `backend/src/constants/workflow.py`，由 API schema、服务和数据表引用。项目模型在 `backend/src/domain`，依次包含数据契约、演示采样、行校验、拟合、评估和业务决策。项目首次在容器数据库运行时由 `backend/migrations/bootstrap.py` 建表。用 `docker compose down` 停止，演示验收完成后可用 `docker compose down -v --remove-orphans` 移除演示卷。
+
+## 干燥估时模型更换
+
+排架默认沿用台账中的人工估时（`staff-estimate`）。更换估时模型走实测验收流程：
+
+1. 分析员用 `POST /api/drying-actuals` 导入干燥实测台账（列见 `/api/spec` 的 `actual_columns`，模板在 `GET /api/drying-actuals/demo.csv`）。只记撤架的批次，实干用时从上架（计时零点）至撤架；未撤架的行不记录。`holdout=1` 的整波留作验收，不参与拟合，同一波次必须整波一致。
+2. 分析员用 `POST /api/drying-models` 以某套实测拟合候选模型：按架区对人工估时做最小二乘校正，并在留验批次上按同一套读数比（`reading_ratio_sets`）对比新旧版本的全馆总绝对误差与低估批数。
+3. 候选在每一套读数比下都降低全馆总绝对误差，负责人才能用 `POST /api/drying-models/{id}/signoff` 签核；签核后新版本用于之后的排架单，旧签核版本同时作废。
+4. 每张排架单在接单时判定版本：单中任一架区缺留验，或候选在某套读数比下的低估批数比旧版多，整单沿用旧版。判定随单子落库，签核与接单并发时按接单时的版本和架区判定出结果，中断续跑也沿用该判定。
+5. 排架结果在 `metrics.drying_model_version`、每条 `items` 的 `drying_model_version` 和 `details.drying_model` 注明采用的版本，正式 CSV 导出同样带版本列。
+
+演示模式额外导入 `yangyang-drying-actuals-demo` 实测台账（第 1、2 波拟合，第 3 波整波留验），可直接体验拟合、签核和新版排架。

@@ -26,15 +26,15 @@ def claim():
         run.status = RunStatus.RUNNING
         dataset = session.get(Dataset, run.dataset_id)
         record(session, 'run.started', run.id)
-        return run.id, dataset.rows, run.settings
+        return run.id, dataset.rows, run.settings, run.drying
 
 
 def execute(job):
-    run_id, rows, settings = job
+    run_id, rows, settings, drying = job
     result = None
     error_message = None
     try:
-        result = analyze(parse_rows(rows), settings)
+        result = analyze(parse_rows(rows), settings, drying)
         if not result['items']:
             raise ValueError('输入台账未生成可复核条目')
         json.dumps(result, ensure_ascii=False, allow_nan=False)
